@@ -1,1 +1,27 @@
-{"autoload":{"psr-4":{"Hooey\\AnnouncementRead\\":"src/"}},"description":"Announcement read receipts, meeting minutes archive and public accounts: managers mark a discussion as an announcement (certified residents recorded as read on open, unread list only for publisher and admins), as meeting minutes (date, attendees, resolutions, archive at /meetings) or as public accounts (income/expense items with totals and balance, public list at /accounts), limited to configured boards.","extra":{"flarum-extension":{"icon":{"backgroundColor":"#0f766e","color":"#ffffff","name":"fas fa-bullhorn"},"title":"公告已读"}},"license":"MIT","name":"leungking/announcement-read","require":{"flarum/core":"^2.1","php":"^8.3","flarum/tags":"^2.1"},"type":"flarum-extension","version":"1.1.0"}
+{
+  "autoload": {
+    "psr-4": {
+      "Hooey\\AnnouncementRead\\": "src/"
+    }
+  },
+  "description": "Announcement read receipts, meeting minutes archive and public accounts: managers mark a discussion as an announcement (certified residents recorded as read on open, unread list only for publisher and admins), as meeting minutes (date, attendees, resolutions, archive at /meetings) or as public accounts (income/expense items with totals and balance, public list at /accounts), limited to configured boards.",
+  "extra": {
+    "flarum-extension": {
+      "icon": {
+        "backgroundColor": "#0f766e",
+        "color": "#ffffff",
+        "name": "fas fa-bullhorn"
+      },
+      "title": "lk 公告已读"
+    }
+  },
+  "license": "MIT",
+  "name": "leungking/announcement-read",
+  "require": {
+    "flarum/core": "^2.1",
+    "php": "^8.3",
+    "flarum/tags": "^2.1"
+  },
+  "type": "flarum-extension",
+  "version": "1.1.1"
+}
