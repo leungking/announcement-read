@@ -1,6 +1,8 @@
 <?php
 
 use Flarum\Extend;
+use Hooey\AnnouncementRead\Console\NotificationCleanupCommand;
+use Hooey\AnnouncementRead\Console\NotificationCleanupSchedule;
 use Hooey\AnnouncementRead\Controller\AnnouncementController;
 
 return [
@@ -23,7 +25,15 @@ return [
         ->default('leungking-announcement-read.meeting_enabled', '1')
         ->default('leungking-announcement-read.meeting_tag_slugs', 'hoa,community')
         ->default('leungking-announcement-read.accounts_enabled', '1')
-        ->default('leungking-announcement-read.accounts_tag_slugs', 'community,hoa'),
+        ->default('leungking-announcement-read.accounts_tag_slugs', 'community,hoa')
+        ->default('leungking-announcement-read.notification_retention_days', '30'),
+
+    // Daily 03:30 Asia/Shanghai via the host's schedule:run cron:
+    // read notifications older than the retention setting are deleted,
+    // unread ones are never touched.
+    (new Extend\Console())
+        ->command(NotificationCleanupCommand::class)
+        ->schedule(NotificationCleanupCommand::class, NotificationCleanupSchedule::class),
 
     (new Extend\Routes('api'))
         ->get('/hooey/announcement/{id}', 'hooey.announcement.show', AnnouncementController::class)

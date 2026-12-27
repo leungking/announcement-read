@@ -13,6 +13,7 @@
       .registerSetting(S('meeting_enabled', 'bool', '开启会议纪要', '关闭后纪要卡片与归档页不再显示，已标记的记录保留。'))
       .registerSetting(S('meeting_tag_slugs', 'text', '会议纪要板块', '可标记会议纪要的板块 slug，多个用英文逗号分隔。默认 hoa,community（业委会筹备、小区议事）。'))
       .registerSetting(S('accounts_enabled', 'bool', '开启公共账目', '关闭后账目卡片与公示页不再显示，已标记的记录保留。'))
+      .registerSetting(S('notification_retention_days', 'number', '已读通知保留天数', '已读超过该天数的站内通知每日自动清理，未读不删。默认 30 天，填 0 关闭清理。'))
       .registerSetting(S('accounts_tag_slugs', 'text', '公共账目板块', '可标记公共账目的板块 slug，多个用英文逗号分隔。默认 community,hoa（小区议事、业委会筹备）。'));
   });
 })();
