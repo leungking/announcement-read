@@ -30,7 +30,9 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
   logged_in: false, is_certified: false, my_read: false, is_publisher: false,
   publisher_label: '物业小王', announced_at: '2026-12-27 21:30',
   read_count: 1, total_residents: 3,
-  readers: [{ label: '张三', read_at: '2026-12-27 21:31' }], unread: null };
+  readers: [{ label: '张三', read_at: '2026-12-27 21:31' }], unread: null,
+  meeting_enabled: true, accounts_enabled: true,
+  in_meeting_board: true, in_accounts_board: true, meeting: null, accounts: null };
 
 (async () => {
   // Guest viewing announcement
@@ -75,6 +77,110 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
   // Disabled: nothing
   s = await scenario('disabled', { enabled: false, discussion_id: 48 });
   check('disabled renders nothing', s.html() === '');
+
+
+  // Meeting minutes card + accounts card with totals
+  const both = { ...base, is_announcement: false, read_count: 0, readers: [],
+    meeting: { date: '2026-12-20', attendees: '业委会成员5人', resolutions: '1. 通过预算\n2. 选聘审计' },
+    accounts: { period: '2026年12月', opening_balance: '1000.00', income_total: '1500.00',
+      expense_total: '500.00', balance: '2000.00',
+      items: [ { kind: 'income', label: '物业费', amount: '1500.00' },
+               { kind: 'expense', label: '电梯维保', amount: '500.00' } ] } };
+  s = await scenario('both', both);
+  check('meeting badge+date+attendees+resolutions', s.html().includes('会议纪要') && s.html().includes('2026-12-20')
+    && s.html().includes('业委会成员5人') && s.html().includes('通过预算'));
+  check('meeting archive link', s.html().includes('href="/meetings"'));
+  check('accounts badge+period+items', s.html().includes('公共账目') && s.html().includes('2026年12月')
+    && s.html().includes('物业费') && s.html().includes('电梯维保'));
+  check('accounts totals+balance', s.html().includes('¥1,500.00') && s.html().includes('¥500.00')
+    && s.html().includes('上期结余') && s.html().includes('¥2,000.00'));
+  check('accounts list link', s.html().includes('href="/accounts"'));
+  check('guest no edit buttons', !s.html().includes('ar-meeting-edit') && !s.html().includes('ar-accounts-edit'));
+
+  // Manager in board, unmarked: mark buttons; outside board: none
+  s = await scenario('mgr-board', { ...both, meeting: null, accounts: null, can_manage: true, logged_in: true });
+  check('manager sees mark meeting+accounts', s.html().includes('标记会议纪要') && s.html().includes('标记公共账目'));
+  s = await scenario('mgr-outside', { ...both, meeting: null, accounts: null, can_manage: true, logged_in: true,
+    in_meeting_board: false, in_accounts_board: false });
+  check('outside board no mark buttons', !s.html().includes('标记会议纪要') && !s.html().includes('标记公共账目'));
+  s = await scenario('member-board', { ...both, meeting: null, accounts: null, can_manage: false, logged_in: true });
+  check('plain member no mark buttons', !s.html().includes('标记会议纪要') && !s.html().includes('标记公共账目'));
+
+  // Manager opens meeting form, saves -> POST meeting with fields
+  s = await scenario('mgr-form', { ...both, meeting: null, accounts: null, can_manage: true, logged_in: true });
+  s.dom.window.document.getElementById('ar-meeting-mark').click();
+  await sleep(30);
+  check('meeting form fields', !!s.dom.window.document.getElementById('ar-meeting-date')
+    && !!s.dom.window.document.getElementById('ar-meeting-resolutions'));
+  s.dom.window.document.getElementById('ar-meeting-date').value = '2026-12-21';
+  s.dom.window.document.getElementById('ar-meeting-attendees').value = '5人';
+  s.dom.window.document.getElementById('ar-meeting-resolutions').value = '通过预算';
+  s.dom.window.document.getElementById('ar-meeting-save').click();
+  await sleep(30);
+  check('meeting save POST', s.calls.some(c => c.method === 'POST' && c.path === '/api/hooey/announcement/48/meeting'));
+
+  // Manager opens accounts form, bad line alerts, good lines POST
+  let alerted = '';
+  s.dom.window.alert = m => { alerted = m; };
+  s.dom.window.document.getElementById('ar-accounts-mark').click();
+  await sleep(30);
+  s.dom.window.document.getElementById('ar-accounts-items').value = '乱写一行';
+  s.dom.window.document.getElementById('ar-accounts-save').click();
+  await sleep(30);
+  check('accounts bad line alerts, no POST', alerted.includes('第 1 行') && !s.calls.some(c => c.path.endsWith('/accounts')));
+  s.dom.window.document.getElementById('ar-accounts-period').value = '2026年12月';
+  s.dom.window.document.getElementById('ar-accounts-opening').value = '1000';
+  s.dom.window.document.getElementById('ar-accounts-items').value = '收入|物业费|1500\n支出|电梯维保|500';
+  s.dom.window.document.getElementById('ar-accounts-save').click();
+  await sleep(30);
+  check('accounts save POST', s.calls.some(c => c.method === 'POST' && c.path === '/api/hooey/announcement/48/accounts'));
+
+  // Archive list pages render via route component registration is SPA-only;
+  // here verify list API shape handling by direct page container is covered
+  // in live API tests. Disabled features hide cards:
+  s = await scenario('features-off', { ...both, meeting_enabled: false, accounts_enabled: false,
+    meeting: null, accounts: null });
+  check('features off: no cards', !s.html().includes('会议纪要') && !s.html().includes('公共账目'));
+
+
+  // Archive list pages (/meetings, /accounts) via SPA route registration
+  async function listScenario(pathname, listData) {
+    const dom = new JSDOM(`<!doctype html><html><head></head><body>
+      <script id="flarum-json-payload" type="application/json">{"session":{"csrfToken":"tok"}}</script>
+      <div id="page"></div></body></html>`,
+      { url: 'https://example.test' + pathname, runScripts: 'outside-only', pretendToBeVisual: true });
+    dom.window.fetch = () => Promise.resolve({ ok: true, status: 200,
+      json: () => Promise.resolve({ data: listData }) });
+    let initializer = null;
+    const app = { initializers: { add: (name, fn) => { initializer = fn; } }, routes: {} };
+    class Comp {}
+    dom.window.flarum = { reg: { get: (ns, name) => name === 'forum/app' ? app : Comp } };
+    dom.window.m = (tag, attrs) => { attrs.oncreate({ dom: dom.window.document.getElementById('page') }); return {}; };
+    dom.window.eval(code.replace('module.exports = {};', ''));
+    initializer();
+    const route = Object.values(app.routes).find(r => r.path === pathname);
+    const page = new route.component();
+    page.view();
+    await sleep(80);
+    return dom.window.document.getElementById('page').innerHTML;
+  }
+  let listHtml = await listScenario('/meetings', { enabled: true, items: [
+    { discussion_id: 9, title: '第二次会议', url: '/d/9-x', tags: ['业委会筹备'],
+      date: '2026-12-20', attendees: '5人', resolutions: '通过预算' },
+    { discussion_id: 8, title: '第一次会议', url: '/d/8-y', tags: ['小区议事'],
+      date: '2026-12-10', attendees: '', resolutions: '成立筹备组' } ] });
+  check('meetings page title+items+links', listHtml.includes('会议纪要') && listHtml.includes('第二次会议')
+    && listHtml.includes('href="/d/9-x"') && listHtml.includes('通过预算'));
+  check('meetings page order preserved (date desc from API)',
+    listHtml.indexOf('第二次会议') < listHtml.indexOf('第一次会议'));
+  listHtml = await listScenario('/accounts', { enabled: true, items: [
+    { discussion_id: 9, title: '12月账目', url: '/d/9-x', tags: ['小区议事'], period: '2026年12月',
+      opening_balance: '1000.00', income_total: '1500.00', expense_total: '500.00', balance: '2000.00',
+      items: [{ kind: 'income', label: '物业费', amount: '1500.00' }] } ] });
+  check('accounts page title+totals+detail', listHtml.includes('公共账目') && listHtml.includes('12月账目')
+    && listHtml.includes('¥2,000.00') && listHtml.includes('物业费'));
+  listHtml = await listScenario('/meetings', { enabled: true, items: [] });
+  check('meetings page empty', listHtml.includes('暂无会议纪要'));
 
   console.log(failures ? failures + ' FAILURES' : 'ALL PASS');
   process.exit(failures ? 1 : 0);
