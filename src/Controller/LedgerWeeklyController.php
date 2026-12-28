@@ -720,12 +720,11 @@ class LedgerWeeklyController implements RequestHandlerInterface
             $groupBuys = array_slice($groupBuys, 0, $limit);
         }
 
-        // The owner-invite link is never public: guests and
-        // uncertified members must not receive it (anyone holding it
-        // could register), so it is only returned to certified
-        // residents and admins, who copy it into the owner groups.
+        // The owner-invite link is admin-only: anyone holding it
+        // could register, so it is never returned to non-admins
+        // (guests, members and certified residents alike).
         $inviteUrl = '';
-        if ($actor->isAdmin() || $this->isCertified($actor)) {
+        if ($actor->isAdmin()) {
             $inviteUrl = trim($this->get('weekly_invite_url', ''));
             if ($inviteUrl !== '' && ! preg_match('#^(https?://|/)#', $inviteUrl)) {
                 $inviteUrl = '';

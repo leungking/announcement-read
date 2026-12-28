@@ -169,7 +169,7 @@
       .registerSetting(S('ledger_overdue_days', 'number', '公共台账逾期天数', '未完成条目：承诺期限已过即逾期；没有承诺期限的，超过该天数没有更新也算逾期。默认 7 天，填 0 只按承诺期限判逾期。'))
       .registerSetting(S('weekly_enabled', 'bool', '开启每周简报', '按自然周汇总上周一至周日。关闭后 /weekly 不再显示。'))
       .registerSetting(S('weekly_section_limit', 'number', '每周简报每栏条数', '每个栏目最多列多少条，标题旁的总数不受影响。默认 10，范围 1-30。'))
-      .registerSetting(S('weekly_invite_url', 'text', '业主邀请链接', '仅登录的认证住户与管理员在每周简报里可见可复制，游客与未认证用户看不到。留空不显示。可以填完整链接或站内路径。'))
+      .registerSetting(S('weekly_invite_url', 'text', '业主邀请链接', '仅管理员在每周简报里可见可复制，非管理员一律看不到。留空不显示。可以填完整链接或站内路径。'))
       .registerPage(AnnouncementAdminPage);
   });
 })();
