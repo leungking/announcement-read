@@ -170,6 +170,7 @@
       .registerSetting(S('weekly_enabled', 'bool', '开启每周简报', '按自然周汇总上周一至周日。关闭后 /weekly 不再显示。'))
       .registerSetting(S('weekly_section_limit', 'number', '每周简报每栏条数', '每个栏目最多列多少条，标题旁的总数不受影响。默认 10，范围 1-30。'))
       .registerSetting(S('weekly_invite_url', 'text', '业主邀请链接', '仅管理员在每周简报里可见可复制，非管理员一律看不到。留空不显示。可以填完整链接或站内路径。'))
+      .registerSetting(S('weekly_wechat_origin', 'text', '微信文案域名', '复制微信文案里的链接改用这个域名（如 https://api.example.com），页面上的链接仍用当前域名。留空用当前域名。'))
       .registerPage(AnnouncementAdminPage);
   });
 })();

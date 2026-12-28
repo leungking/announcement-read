@@ -637,6 +637,19 @@
     return /^https?:\/\//.test(url) ? url : window.location.origin + url;
   }
 
+  // Links inside the copied WeChat text use the configured WeChat
+  // origin (the domain reachable inside WeChat); links shown on the
+  // page itself keep the current domain.
+  function wxUrl(d, url) {
+    if (!url) return '';
+    var origin = (d && d.wechat_origin) || window.location.origin;
+    if (!/^https?:\/\//.test(url)) return origin + url;
+    try {
+      var u = new URL(url);
+      return origin + u.pathname + u.search + u.hash;
+    } catch (e) { return url; }
+  }
+
   function weeklyShareText(d) {
     var lines = ['【每周简报】' + d.range_start + ' 至 ' + d.range_end];
     function section(title, items, line) {
@@ -645,32 +658,32 @@
       items.forEach(function (it) { lines.push('- ' + line(it)); });
     }
     section('公告（' + d.counts.announcements + '）', d.announcements, function (it) {
-      return it.title + ' ' + absUrl(it.url);
+      return it.title + ' ' + wxUrl(d, it.url);
     });
     if (d.ledger_summary) {
       lines.push('', '公共台账：进行中 ' + d.ledger_summary.open + ' · 逾期 '
-        + d.ledger_summary.overdue + ' · 已完成 ' + d.ledger_summary.done + ' ' + absUrl('/ledger'));
+        + d.ledger_summary.overdue + ' · 已完成 ' + d.ledger_summary.done + ' ' + wxUrl(d, '/ledger'));
       (d.ledger || []).forEach(function (it) {
         lines.push('- [' + it.category + '·' + it.display_status_label + '] ' + it.title
           + (it.progress ? '：' + it.progress : ''));
       });
     }
     section('新帖（' + d.counts.posts + '）', d.posts, function (it) {
-      return it.title + ' ' + absUrl(it.url);
+      return it.title + ' ' + wxUrl(d, it.url);
     });
     section('维修（' + d.counts.repairs + '）', d.repairs, function (it) {
-      return '[' + it.status_label + '] ' + it.title + ' ' + absUrl(it.url);
+      return '[' + it.status_label + '] ' + it.title + ' ' + wxUrl(d, it.url);
     });
     section('近期活动（' + d.counts.activities + '）', d.activities, function (it) {
       return it.activity_date + (it.activity_time ? ' ' + it.activity_time : '') + ' ' + it.title
-        + '（已报名 ' + it.signup_count + (it.capacity ? '/' + it.capacity : '') + '） ' + absUrl(it.url);
+        + '（已报名 ' + it.signup_count + (it.capacity ? '/' + it.capacity : '') + '） ' + wxUrl(d, it.url);
     });
     section('团购热门（' + d.counts.group_buys + '）', d.group_buys, function (it) {
       return it.title + (it.price ? ' ¥' + it.price + (it.unit || '') : '')
-        + '（已参团 ' + it.joined_people + ' 人） ' + absUrl(it.url);
+        + '（已参团 ' + it.joined_people + ' 人） ' + wxUrl(d, it.url);
     });
-    lines.push('', '完整简报：' + absUrl('/weekly'));
-    if (d.invite_url) lines.push('业主邀请：' + absUrl(d.invite_url));
+    lines.push('', '完整简报：' + wxUrl(d, '/weekly'));
+    if (d.invite_url) lines.push('业主邀请：' + wxUrl(d, d.invite_url));
     return lines.join('\n');
   }
 

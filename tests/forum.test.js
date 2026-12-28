@@ -220,7 +220,7 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
 
   // Weekly page (/weekly): sections, share card, invite link rules
   const weeklyData = { enabled: true, days: 7, range_start: '2026-12-22', range_end: '2026-12-28',
-    invite_url: '', ledger_enabled: true,
+    invite_url: '', wechat_origin: 'https://api.example.test', ledger_enabled: true,
     counts: { posts: 5, announcements: 1, ledger_updates: 1, repairs: 2, activities: 1, group_buys: 3 },
     posts: [ { discussion_id: 50, title: '新帖一', url: '/d/50-a', comment_count: 2, created_at: '2026-12-27 09:00' } ],
     announcements: [ { discussion_id: 49, title: '停水公告', url: '/d/49-b', announced_at: '2026-12-26 09:00' } ],
@@ -304,11 +304,11 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
   ps.dom.window.document.getElementById('wk-copy').click();
   await sleep(40);
   check('weekly copy text sections+absolute urls+invite', copied.includes('【每周简报】2026-12-22 至 2026-12-28')
-    && copied.includes('停水公告 https://example.test/d/49-b')
+    && copied.includes('停水公告 https://api.example.test/d/49-b')
     && copied.includes('公共台账：进行中 2 · 逾期 1')
     && copied.includes('[电梯·逾期] 电梯异常登记')
-    && copied.includes('完整简报：https://example.test/weekly')
-    && copied.includes('业主邀请：https://example.test/invite/abc'));
+    && copied.includes('完整简报：https://api.example.test/weekly')
+    && copied.includes('业主邀请：https://api.example.test/invite/abc') && !copied.includes('https://example.test/'));
 
   console.log(failures ? failures + ' FAILURES' : 'ALL PASS');
   process.exit(failures ? 1 : 0);

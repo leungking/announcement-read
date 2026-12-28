@@ -731,8 +731,14 @@ class LedgerWeeklyController implements RequestHandlerInterface
             }
         }
 
+        $wechatOrigin = rtrim(trim($this->get('weekly_wechat_origin', '')), '/');
+        if (! preg_match('#^https?://[^/]+$#', $wechatOrigin)) {
+            $wechatOrigin = '';
+        }
+
         return new JsonResponse(['data' => [
             'enabled' => true,
+            'wechat_origin' => $wechatOrigin,
             'range_start' => $startSh->format('Y-m-d'),
             'range_end' => $endSh->format('Y-m-d'),
             'invite_url' => $inviteUrl,

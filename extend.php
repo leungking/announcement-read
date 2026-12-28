@@ -36,7 +36,8 @@ return [
         ->default('leungking-announcement-read.ledger_overdue_days', '7')
         ->default('leungking-announcement-read.weekly_enabled', '1')
         ->default('leungking-announcement-read.weekly_section_limit', '10')
-        ->default('leungking-announcement-read.weekly_invite_url', ''),
+        ->default('leungking-announcement-read.weekly_invite_url', '')
+        ->default('leungking-announcement-read.weekly_wechat_origin', ''),
 
     // Daily 03:30 Asia/Shanghai via the host's schedule:run cron:
     // read notifications older than the retention setting are deleted,
