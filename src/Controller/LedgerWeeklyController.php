@@ -517,16 +517,21 @@ class LedgerWeeklyController implements RequestHandlerInterface
             return new JsonResponse(['data' => ['enabled' => false]]);
         }
 
-        $days = $this->intSetting('weekly_days', 7, 1, 31);
         $limit = $this->intSetting('weekly_section_limit', 10, 1, 30);
         $todaySh = Carbon::now('Asia/Shanghai');
-        $startSh = $todaySh->copy()->subDays($days - 1)->startOfDay();
+        // Natural week: last Monday 00:00 to last Sunday 24:00
+        // (Asia/Shanghai), i.e. [last Monday, this Monday).
+        $thisMondaySh = $todaySh->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+        $startSh = $thisMondaySh->copy()->subWeek();
+        $endSh = $thisMondaySh->copy()->subDay();
         $sinceUtc = $startSh->copy()->setTimezone('UTC')->toDateTimeString();
+        $untilUtc = $thisMondaySh->copy()->setTimezone('UTC')->toDateTimeString();
         $today = $todaySh->format('Y-m-d');
 
         // New posts visible to the viewer.
         $postQuery = Discussion::query()->whereVisibleTo($actor)
-            ->where('discussions.created_at', '>=', $sinceUtc);
+            ->where('discussions.created_at', '>=', $sinceUtc)
+            ->where('discussions.created_at', '<', $untilUtc);
         $postCount = (clone $postQuery)->count();
         $posts = $postQuery->orderByDesc('discussions.created_at')->orderByDesc('discussions.id')
             ->limit($limit)->get()
@@ -544,6 +549,7 @@ class LedgerWeeklyController implements RequestHandlerInterface
         if (DB::schema()->hasTable('hooey_announcements')) {
             $rows = DB::table('hooey_announcements')
                 ->where('created_at', '>=', $sinceUtc)
+                ->where('created_at', '<', $untilUtc)
                 ->orderByDesc('created_at')->orderByDesc('id')->limit(200)->get();
             [$visible, $announcementCount] = $this->visibleRows($actor, $rows, $limit);
             foreach ($visible as [$row, $d]) {
@@ -581,6 +587,7 @@ class LedgerWeeklyController implements RequestHandlerInterface
                 $logs = DB::table('hooey_ledger_logs')
                     ->join('hooey_ledger_entries', 'hooey_ledger_entries.id', '=', 'hooey_ledger_logs.entry_id')
                     ->where('hooey_ledger_logs.created_at', '>=', $sinceUtc)
+                    ->where('hooey_ledger_logs.created_at', '<', $untilUtc)
                     ->orderByDesc('hooey_ledger_logs.id')->limit(200)
                     ->get([
                         'hooey_ledger_logs.entry_id', 'hooey_ledger_logs.action',
@@ -621,8 +628,12 @@ class LedgerWeeklyController implements RequestHandlerInterface
         $repairCount = 0;
         if (DB::schema()->hasTable('hooey_repairs')) {
             $rows = DB::table('hooey_repairs')
-                ->where(function ($q) use ($sinceUtc) {
-                    $q->where('created_at', '>=', $sinceUtc)->orWhere('updated_at', '>=', $sinceUtc);
+                ->where(function ($q) use ($sinceUtc, $untilUtc) {
+                    $q->where(function ($w) use ($sinceUtc, $untilUtc) {
+                        $w->where('created_at', '>=', $sinceUtc)->where('created_at', '<', $untilUtc);
+                    })->orWhere(function ($w) use ($sinceUtc, $untilUtc) {
+                        $w->where('updated_at', '>=', $sinceUtc)->where('updated_at', '<', $untilUtc);
+                    });
                 })
                 ->orderByDesc('updated_at')->orderByDesc('id')->limit(200)->get();
             [$visible, $repairCount] = $this->visibleRows($actor, $rows, $limit);
@@ -709,16 +720,22 @@ class LedgerWeeklyController implements RequestHandlerInterface
             $groupBuys = array_slice($groupBuys, 0, $limit);
         }
 
-        $inviteUrl = trim($this->get('weekly_invite_url', ''));
-        if ($inviteUrl !== '' && ! preg_match('#^(https?://|/)#', $inviteUrl)) {
-            $inviteUrl = '';
+        // The owner-invite link is never public: guests and
+        // uncertified members must not receive it (anyone holding it
+        // could register), so it is only returned to certified
+        // residents and admins, who copy it into the owner groups.
+        $inviteUrl = '';
+        if ($actor->isAdmin() || $this->isCertified($actor)) {
+            $inviteUrl = trim($this->get('weekly_invite_url', ''));
+            if ($inviteUrl !== '' && ! preg_match('#^(https?://|/)#', $inviteUrl)) {
+                $inviteUrl = '';
+            }
         }
 
         return new JsonResponse(['data' => [
             'enabled' => true,
-            'days' => $days,
             'range_start' => $startSh->format('Y-m-d'),
-            'range_end' => $today,
+            'range_end' => $endSh->format('Y-m-d'),
             'invite_url' => $inviteUrl,
             'ledger_enabled' => $this->ledgerReady(),
             'counts' => [

@@ -87,8 +87,9 @@ if the discussion later leaves the configured boards.
 
 ## 每周简报
 
-- `/weekly` is a public share card auto-summarising the last N days
-  (default 7, including today): announcements marked in the window,
+- `/weekly` is a public share card auto-summarising the previous
+  natural week (last Monday to Sunday, Asia/Shanghai):
+  announcements marked in the window,
   public-ledger summary plus entries changed in the window, new
   posts, repairs touched in the window, upcoming activities with
   signup counts, and hot group buys (still open, most joined
@@ -100,8 +101,9 @@ if the discussion later leaves the configured boards.
   number of items (default 10).
 - 复制微信文案 copies a plain-text brief with absolute links, ready
   to paste into a chat group. An owner-invite link set in the admin
-  settings is appended to the card and the copied text; empty
-  (default) shows nothing.
-- Settings: weekly switch, days, per-section limit, invite link.
+  settings is appended to the card and the copied text only for
+  logged-in certified residents and admins — guests and uncertified
+  members never receive it; empty (default) shows nothing.
+- Settings: weekly switch, per-section limit, invite link.
   Ledger and weekly have their own switches and keep working when
   the announcement switch is off.

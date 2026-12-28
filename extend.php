@@ -35,7 +35,6 @@ return [
         ->default('leungking-announcement-read.ledger_categories', '电梯,公区,门禁,绿化,其他')
         ->default('leungking-announcement-read.ledger_overdue_days', '7')
         ->default('leungking-announcement-read.weekly_enabled', '1')
-        ->default('leungking-announcement-read.weekly_days', '7')
         ->default('leungking-announcement-read.weekly_section_limit', '10')
         ->default('leungking-announcement-read.weekly_invite_url', ''),
 

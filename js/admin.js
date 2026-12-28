@@ -167,10 +167,9 @@
       .registerSetting(S('ledger_enabled', 'bool', '开启公共台账', '关闭后 /ledger 不再显示，条目、关注与记录保留。'))
       .registerSetting(S('ledger_categories', 'text', '公共台账分类', '分类名，多个用逗号分隔。默认 电梯,公区,门禁,绿化,其他。改名后旧条目保留原分类，编辑时仍可保留。'))
       .registerSetting(S('ledger_overdue_days', 'number', '公共台账逾期天数', '未完成条目：承诺期限已过即逾期；没有承诺期限的，超过该天数没有更新也算逾期。默认 7 天，填 0 只按承诺期限判逾期。'))
-      .registerSetting(S('weekly_enabled', 'bool', '开启每周简报', '关闭后 /weekly 不再显示。'))
-      .registerSetting(S('weekly_days', 'number', '每周简报天数', '汇总最近多少天（含今天）。默认 7，范围 1-31。'))
+      .registerSetting(S('weekly_enabled', 'bool', '开启每周简报', '按自然周汇总上周一至周日。关闭后 /weekly 不再显示。'))
       .registerSetting(S('weekly_section_limit', 'number', '每周简报每栏条数', '每个栏目最多列多少条，标题旁的总数不受影响。默认 10，范围 1-30。'))
-      .registerSetting(S('weekly_invite_url', 'text', '业主邀请链接', '填了才在每周简报分享卡与复制文案里显示业主邀请链接，留空不显示。可以填完整链接或站内路径。'))
+      .registerSetting(S('weekly_invite_url', 'text', '业主邀请链接', '仅登录的认证住户与管理员在每周简报里可见可复制，游客与未认证用户看不到。留空不显示。可以填完整链接或站内路径。'))
       .registerPage(AnnouncementAdminPage);
   });
 })();
