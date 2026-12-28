@@ -50,6 +50,19 @@
     + '.ar-wrap{max-width:860px;margin:0 auto;padding:16px 12px 40px}'
     + '.ar-wrap h2{margin:0 0 12px;font-size:20px}'
     + '.ar-item-title{font-weight:600;font-size:16px;color:var(--text-color,#222);text-decoration:none}'
+    + '.ar-badge-ledger{background:#0e7490}.ar-card-ledger{border-left-color:#0e7490}'
+    + '.ar-badge-ledger-pending{background:#b45309}.ar-badge-ledger-replied{background:#1d4ed8}'
+    + '.ar-badge-ledger-fixing{background:#7c3aed}.ar-badge-ledger-done{background:#15803d}'
+    + '.ar-badge-ledger-overdue{background:#b91c1c}'
+    + '.ar-badge-weekly{background:#0f766e}.ar-card-weekly{border-left-color:#0f766e}'
+    + '.ar-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}'
+    + '.ar-chip{border:1px solid var(--control-bg,#d8dee2);background:transparent;color:var(--text-color,#222);'
+    + 'border-radius:999px;padding:2px 12px;font-size:13px;cursor:pointer}'
+    + '.ar-chip-on{background:#0e7490;border-color:#0e7490;color:#fff;font-weight:600}'
+    + '.ar-form select{border:1px solid var(--control-bg,#d8dee2);border-radius:6px;padding:6px 8px;'
+    + 'background:var(--body-bg,#fff);color:var(--text-color,#222);font-size:14px;font-weight:400;width:100%;box-sizing:border-box}'
+    + '.ar-weekly-sec{margin-top:12px}.ar-weekly-sec h3{margin:0 0 6px;font-size:15px}'
+    + '.ar-weekly-list{margin:0;padding-left:18px;font-size:14px;line-height:1.7}'
     + '.ar-item-title:hover{color:#0f766e}';
   function injectCss() {
     if (document.getElementById('ar-css')) return;
@@ -434,6 +447,329 @@
       });
   }
 
+
+  // ---- public ledger (/ledger) --------------------------------
+  var ledgerData = null;
+  var ledgerCat = '全部';
+  var ledgerStatus = '全部';
+  var ledgerEditing = null; // null | 'new' | entry id
+
+  var LEDGER_STATUS_CLASS = {
+    pending: 'ar-badge-ledger-pending', replied: 'ar-badge-ledger-replied',
+    fixing: 'ar-badge-ledger-fixing', done: 'ar-badge-ledger-done',
+    overdue: 'ar-badge-ledger-overdue'
+  };
+
+  function ledgerItemHtml(it) {
+    var html = '<div class="ar-card ar-card-ledger"><div class="ar-head">'
+      + '<span class="ar-badge ar-badge-ledger">' + esc(it.category) + '</span>'
+      + '<span class="ar-badge ' + (LEDGER_STATUS_CLASS[it.display_status] || '') + '">'
+      + esc(it.display_status_label) + '</span>'
+      + '<span class="ar-note">关注 ' + it.follow_count + ' 人</span>'
+      + '<span class="ar-spacer"></span>';
+    if (ledgerData.is_certified || ledgerData.can_manage) {
+      html += '<button type="button" class="ar-btn" data-lg-follow="' + it.id + '">'
+        + (it.following ? '已关注' : '关注') + '</button>';
+    } else if (ledgerData.logged_in) {
+      html += '<span class="ar-note">认证住户可关注</span>';
+    } else {
+      html += '<span class="ar-note">登录后可关注</span>';
+    }
+    if (ledgerData.can_manage) {
+      html += '<button type="button" class="ar-btn" data-lg-edit="' + it.id + '">编辑</button>';
+    }
+    html += '</div><div style="margin-top:6px"><span class="ar-item-title">' + esc(it.title) + '</span></div>';
+    var meta = [];
+    if (it.responsible) meta.push('责任方：' + it.responsible);
+    if (it.deadline) meta.push('承诺期限：' + it.deadline);
+    if (it.updated_at) meta.push('更新：' + it.updated_at);
+    if (meta.length) html += '<div class="ar-field">' + esc(meta.join(' · ')) + '</div>';
+    if (it.progress) html += '<div class="ar-field"><b>最新进展：</b>' + esc(it.progress) + '</div>';
+    if (it.evidence) {
+      html += '<div class="ar-field">证据帖：<a class="ar-link" href="' + esc(it.evidence.url) + '">'
+        + esc(it.evidence.title) + '</a></div>';
+    }
+    return html + '</div>';
+  }
+
+  function ledgerFormHtml() {
+    var it = null;
+    if (ledgerEditing !== 'new') {
+      (ledgerData.items || []).forEach(function (x) { if (x.id === ledgerEditing) it = x; });
+    }
+    it = it || { title: '', category: (ledgerData.categories || ['其他'])[0], status: 'pending',
+      responsible: '', deadline: '', progress: '', discussion_id: '' };
+    var cats = (ledgerData.categories || []).slice();
+    if (cats.indexOf(it.category) < 0) cats.push(it.category);
+    var catOpts = cats.map(function (c) {
+      return '<option value="' + esc(c) + '"' + (c === it.category ? ' selected' : '') + '>' + esc(c) + '</option>';
+    }).join('');
+    var statusOpts = (ledgerData.statuses || []).filter(function (s) { return s.key !== 'overdue'; })
+      .map(function (s) {
+        return '<option value="' + esc(s.key) + '"' + (s.key === it.status ? ' selected' : '') + '>'
+          + esc(s.label) + '</option>';
+      }).join('');
+    return '<div class="ar-card ar-card-ledger"><div class="ar-head">'
+      + '<span class="ar-badge ar-badge-ledger">公共台账</span>'
+      + '<span class="ar-count">' + (ledgerEditing === 'new' ? '新建条目' : '编辑条目') + '</span></div>'
+      + '<div class="ar-form">'
+      + '<label>标题<input type="text" id="lg-title" maxlength="200" value="' + esc(it.title) + '"></label>'
+      + '<label>分类<select id="lg-category">' + catOpts + '</select></label>'
+      + '<label>状态<select id="lg-status">' + statusOpts + '</select></label>'
+      + '<label>责任方<input type="text" id="lg-responsible" maxlength="100" value="' + esc(it.responsible || '')
+      + '" placeholder="如 物业服务，未定可留空"></label>'
+      + '<label>承诺期限<input type="date" id="lg-deadline" value="' + esc(it.deadline || '') + '"></label>'
+      + '<label>最新进展<textarea id="lg-progress" rows="3" placeholder="责任方回复或整改进展">'
+      + esc(it.progress || '') + '</textarea></label>'
+      + '<label>证据帖<input type="text" id="lg-discussion" value="'
+      + esc(it.discussion_id ? '/d/' + it.discussion_id : '') + '" placeholder="帖子链接或编号，如 /d/35，可留空"></label>'
+      + '<div class="ar-form-actions">'
+      + '<button type="button" class="ar-btn ar-btn-primary" id="lg-save">保存</button>'
+      + '<button type="button" class="ar-btn" id="lg-cancel">取消</button>'
+      + (ledgerEditing !== 'new' ? '<button type="button" class="ar-btn" id="lg-delete">删除条目</button>' : '')
+      + '</div></div></div>';
+  }
+
+  function renderLedgerPage(container) {
+    if (!container || container.dataset.arDone) return;
+    if (window.location.pathname.replace(/\/$/, '') !== '/ledger') return;
+    container.dataset.arDone = '1';
+    injectCss();
+    container.innerHTML = '<div class="ar-wrap"><h2>公共台账 '
+      + '<a class="ar-link" href="/weekly">每周简报</a></h2>'
+      + '<div id="lg-body"><div class="ar-card">加载中…</div></div></div>';
+
+    function draw() {
+      var body = document.getElementById('lg-body');
+      if (!body || !ledgerData) return;
+      if (ledgerData.enabled === false) { body.innerHTML = '<div class="ar-card">未开启</div>'; return; }
+      var s = ledgerData.summary || {};
+      var html = '<div class="ar-card ar-card-ledger"><div class="ar-head">'
+        + '<span class="ar-count">共 ' + (s.total || 0) + ' 条 · 进行中 ' + (s.open || 0)
+        + ' · 逾期 ' + (s.overdue || 0) + ' · 已完成 ' + (s.done || 0) + '</span>'
+        + '<span class="ar-spacer"></span>'
+        + (ledgerData.can_manage && !ledgerEditing
+          ? '<button type="button" class="ar-btn ar-btn-primary" id="lg-new">新建条目</button>' : '')
+        + '</div><div class="ar-chips">';
+      ['全部'].concat(ledgerData.categories || []).forEach(function (c) {
+        html += '<button type="button" class="ar-chip' + (ledgerCat === c ? ' ar-chip-on' : '')
+          + '" data-lg-cat="' + esc(c) + '">' + esc(c) + '</button>';
+      });
+      html += '</div><div class="ar-chips">';
+      [{ key: '全部', label: '全部状态' }].concat(ledgerData.statuses || []).forEach(function (st) {
+        html += '<button type="button" class="ar-chip' + (ledgerStatus === st.key ? ' ar-chip-on' : '')
+          + '" data-lg-status="' + esc(st.key) + '">' + esc(st.label) + '</button>';
+      });
+      html += '</div></div>';
+      if (ledgerEditing) html += ledgerFormHtml();
+      var items = (ledgerData.items || []).filter(function (it) {
+        return (ledgerCat === '全部' || it.category === ledgerCat)
+          && (ledgerStatus === '全部' || it.display_status === ledgerStatus);
+      });
+      html += items.length ? items.map(ledgerItemHtml).join('')
+        : '<div class="ar-card">暂无条目</div>';
+      body.innerHTML = html;
+      bind();
+    }
+
+    function refresh(d) { ledgerData = d; ledgerEditing = null; draw(); }
+    function fail(e) { window.alert(e.message); }
+
+    function bind() {
+      body0().querySelectorAll('[data-lg-cat]').forEach(function (el) {
+        el.addEventListener('click', function () { ledgerCat = el.getAttribute('data-lg-cat'); draw(); });
+      });
+      body0().querySelectorAll('[data-lg-status]').forEach(function (el) {
+        el.addEventListener('click', function () { ledgerStatus = el.getAttribute('data-lg-status'); draw(); });
+      });
+      body0().querySelectorAll('[data-lg-follow]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var id = parseInt(el.getAttribute('data-lg-follow'), 10);
+          var it = (ledgerData.items || []).filter(function (x) { return x.id === id; })[0];
+          api('POST', '/api/hooey/ledger/' + id + '/follow', { follow: !(it && it.following) })
+            .then(function (d) { ledgerData = d; draw(); }).catch(fail);
+        });
+      });
+      body0().querySelectorAll('[data-lg-edit]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          ledgerEditing = parseInt(el.getAttribute('data-lg-edit'), 10); draw();
+          window.scrollTo(0, 0);
+        });
+      });
+      var nb = document.getElementById('lg-new');
+      if (nb) nb.addEventListener('click', function () { ledgerEditing = 'new'; draw(); });
+      var cancel = document.getElementById('lg-cancel');
+      if (cancel) cancel.addEventListener('click', function () { ledgerEditing = null; draw(); });
+      var save = document.getElementById('lg-save');
+      if (save) save.addEventListener('click', function () {
+        var raw = document.getElementById('lg-discussion').value.trim();
+        var m = raw.match(/(\d+)/);
+        var payload = {
+          title: document.getElementById('lg-title').value,
+          category: document.getElementById('lg-category').value,
+          status: document.getElementById('lg-status').value,
+          responsible: document.getElementById('lg-responsible').value,
+          deadline: document.getElementById('lg-deadline').value,
+          progress: document.getElementById('lg-progress').value,
+          discussion_id: raw ? (m ? parseInt(m[1], 10) : raw) : ''
+        };
+        var path = ledgerEditing === 'new' ? '/api/hooey/ledger' : '/api/hooey/ledger/' + ledgerEditing;
+        api('POST', path, payload).then(refresh).catch(fail);
+      });
+      var del = document.getElementById('lg-delete');
+      if (del) del.addEventListener('click', function () {
+        if (!window.confirm('删除这个台账条目？关注与记录会一并删除。')) return;
+        api('POST', '/api/hooey/ledger/' + ledgerEditing + '/delete', {}).then(refresh).catch(fail);
+      });
+    }
+    function body0() { return document.getElementById('lg-body'); }
+
+    api('GET', '/api/hooey/ledger').then(function (d) { ledgerData = d; draw(); })
+      .catch(function () {
+        var body = document.getElementById('lg-body');
+        if (body) body.innerHTML = '<div class="ar-card">加载失败</div>';
+      });
+  }
+
+  // ---- weekly brief (/weekly) ---------------------------------
+  function absUrl(url) {
+    if (!url) return '';
+    return /^https?:\/\//.test(url) ? url : window.location.origin + url;
+  }
+
+  function weeklyShareText(d) {
+    var lines = ['【每周简报】' + d.range_start + ' 至 ' + d.range_end];
+    function section(title, items, line) {
+      if (!items || !items.length) return;
+      lines.push('', title);
+      items.forEach(function (it) { lines.push('- ' + line(it)); });
+    }
+    section('公告（' + d.counts.announcements + '）', d.announcements, function (it) {
+      return it.title + ' ' + absUrl(it.url);
+    });
+    if (d.ledger_summary) {
+      lines.push('', '公共台账：进行中 ' + d.ledger_summary.open + ' · 逾期 '
+        + d.ledger_summary.overdue + ' · 已完成 ' + d.ledger_summary.done + ' ' + absUrl('/ledger'));
+      (d.ledger || []).forEach(function (it) {
+        lines.push('- [' + it.category + '·' + it.display_status_label + '] ' + it.title
+          + (it.progress ? '：' + it.progress : ''));
+      });
+    }
+    section('新帖（' + d.counts.posts + '）', d.posts, function (it) {
+      return it.title + ' ' + absUrl(it.url);
+    });
+    section('维修（' + d.counts.repairs + '）', d.repairs, function (it) {
+      return '[' + it.status_label + '] ' + it.title + ' ' + absUrl(it.url);
+    });
+    section('近期活动（' + d.counts.activities + '）', d.activities, function (it) {
+      return it.activity_date + (it.activity_time ? ' ' + it.activity_time : '') + ' ' + it.title
+        + '（已报名 ' + it.signup_count + (it.capacity ? '/' + it.capacity : '') + '） ' + absUrl(it.url);
+    });
+    section('团购热门（' + d.counts.group_buys + '）', d.group_buys, function (it) {
+      return it.title + (it.price ? ' ¥' + it.price + (it.unit || '') : '')
+        + '（已参团 ' + it.joined_people + ' 人） ' + absUrl(it.url);
+    });
+    lines.push('', '完整简报：' + absUrl('/weekly'));
+    if (d.invite_url) lines.push('业主邀请：' + absUrl(d.invite_url));
+    return lines.join('\n');
+  }
+
+  function weeklySectionHtml(title, items, lineHtml) {
+    if (!items || !items.length) return '';
+    return '<div class="ar-weekly-sec"><h3>' + esc(title) + '</h3><ul class="ar-weekly-list">'
+      + items.map(function (it) { return '<li>' + lineHtml(it) + '</li>'; }).join('')
+      + '</ul></div>';
+  }
+
+  function renderWeeklyPage(container) {
+    if (!container || container.dataset.arDone) return;
+    if (window.location.pathname.replace(/\/$/, '') !== '/weekly') return;
+    container.dataset.arDone = '1';
+    injectCss();
+    container.innerHTML = '<div class="ar-wrap"><h2>每周简报 '
+      + '<a class="ar-link" href="/ledger">公共台账</a></h2>'
+      + '<div id="wk-body"><div class="ar-card">加载中…</div></div></div>';
+    api('GET', '/api/hooey/weekly').then(function (d) {
+      var body = document.getElementById('wk-body');
+      if (!body) return;
+      if (d.enabled === false) { body.innerHTML = '<div class="ar-card">未开启</div>'; return; }
+      var titleLink = function (it, extra) {
+        return '<a class="ar-link" href="' + esc(it.url) + '">' + esc(it.title) + '</a>'
+          + (extra ? ' <span class="ar-note">' + esc(extra) + '</span>' : '');
+      };
+      var html = '<div class="ar-card ar-card-weekly" id="wk-card"><div class="ar-head">'
+        + '<span class="ar-badge ar-badge-weekly">每周简报</span>'
+        + '<span class="ar-count">' + esc(d.range_start) + ' 至 ' + esc(d.range_end) + '</span>'
+        + '<span class="ar-spacer"></span>'
+        + '<button type="button" class="ar-btn ar-btn-primary" id="wk-copy">复制微信文案</button>'
+        + '</div>';
+      html += weeklySectionHtml('公告（' + d.counts.announcements + '）', d.announcements, function (it) {
+        return titleLink(it, it.announced_at || '');
+      });
+      if (d.ledger_summary) {
+        html += '<div class="ar-weekly-sec"><h3>公共台账</h3>'
+          + '<div class="ar-field">进行中 ' + d.ledger_summary.open + ' · 逾期 '
+          + d.ledger_summary.overdue + ' · 已完成 ' + d.ledger_summary.done
+          + ' <a class="ar-link" href="/ledger">查看台账</a></div>';
+        if (d.ledger && d.ledger.length) {
+          html += '<ul class="ar-weekly-list">' + d.ledger.map(function (it) {
+            return '<li><span class="ar-badge ' + (LEDGER_STATUS_CLASS[it.display_status] || '') + '">'
+              + esc(it.category) + '·' + esc(it.display_status_label) + '</span> '
+              + esc(it.title) + (it.progress ? ' <span class="ar-note">' + esc(it.progress) + '</span>' : '')
+              + '</li>';
+          }).join('') + '</ul>';
+        }
+        html += '</div>';
+      }
+      html += weeklySectionHtml('新帖（' + d.counts.posts + '）', d.posts, function (it) {
+        return titleLink(it, it.created_at || '');
+      });
+      html += weeklySectionHtml('维修（' + d.counts.repairs + '）', d.repairs, function (it) {
+        return titleLink(it, it.status_label);
+      });
+      html += weeklySectionHtml('近期活动（' + d.counts.activities + '）', d.activities, function (it) {
+        return titleLink(it, it.activity_date + (it.activity_time ? ' ' + it.activity_time : '')
+          + ' · 已报名 ' + it.signup_count + (it.capacity ? '/' + it.capacity : ''));
+      });
+      html += weeklySectionHtml('团购热门（' + d.counts.group_buys + '）', d.group_buys, function (it) {
+        return titleLink(it, (it.price ? '¥' + it.price + (it.unit || '') + ' · ' : '')
+          + '已参团 ' + it.joined_people + ' 人' + (it.deadline ? ' · 截止 ' + it.deadline : ''));
+      });
+      if (!d.counts.posts && !d.counts.announcements && !d.counts.repairs
+        && !d.counts.activities && !d.counts.group_buys && !d.ledger_summary) {
+        html += '<div class="ar-empty">暂无内容</div>';
+      }
+      if (d.invite_url) {
+        html += '<div class="ar-field" style="margin-top:10px">业主邀请：<a class="ar-link" href="'
+          + esc(d.invite_url) + '">' + esc(absUrl(d.invite_url)) + '</a> '
+          + '<button type="button" class="ar-btn" id="wk-copy-invite">复制邀请链接</button></div>';
+      }
+      html += '</div>';
+      body.innerHTML = html;
+
+      function copyText(text, btn, label) {
+        function done() { btn.textContent = '已复制'; setTimeout(function () { btn.textContent = label; }, 1500); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { window.prompt(label, text); });
+        } else {
+          window.prompt(label, text);
+        }
+      }
+      var copyBtn = document.getElementById('wk-copy');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        copyText(weeklyShareText(d), copyBtn, '复制微信文案');
+      });
+      var inviteBtn = document.getElementById('wk-copy-invite');
+      if (inviteBtn) inviteBtn.addEventListener('click', function () {
+        copyText(absUrl(d.invite_url), inviteBtn, '复制邀请链接');
+      });
+    }).catch(function () {
+      var body = document.getElementById('wk-body');
+      if (body) body.innerHTML = '<div class="ar-card">加载失败</div>';
+    });
+  }
+
+
   try {
     var reg = window.flarum && window.flarum.reg;
     var appMod = reg && reg.get('core', 'forum/app');
@@ -450,6 +786,56 @@
         }
         flarumApp.routes['hooey.meetings'] = { path: '/meetings', component: MeetingsPage };
         flarumApp.routes['hooey.accounts'] = { path: '/accounts', component: AccountsPage };
+        class LedgerPage extends BaseComponent {
+          view() { return window.m('div', { oncreate: function (vnode) { renderLedgerPage(vnode.dom); } }); }
+        }
+        class WeeklyPage extends BaseComponent {
+          view() { return window.m('div', { oncreate: function (vnode) { renderWeeklyPage(vnode.dom); } }); }
+        }
+        flarumApp.routes['hooey.ledger'] = { path: '/ledger', component: LedgerPage };
+        flarumApp.routes['hooey.weekly'] = { path: '/weekly', component: WeeklyPage };
+        try {
+          var notifMod = reg.get('core', 'forum/components/Notification');
+          var Notification = notifMod && (notifMod.default || notifMod);
+          if (Notification && flarumApp.notificationComponents) {
+            class LedgerStatusNotification extends Notification {
+              view(vnode) {
+                var v = Notification.prototype.view ? Notification.prototype.view.call(this, vnode) : null;
+                if (v && v.attrs) {
+                  v.attrs.avatar = window.m('span.Avatar.SystemNotificationAvatar', {
+                    title: '系统通知', 'aria-label': '系统通知',
+                    style: 'background:linear-gradient(135deg,#0e7490,#155e75);color:#fff;'
+                  }, window.m('i.fas.fa-bell', { 'aria-hidden': 'true' }));
+                }
+                return v;
+              }
+              icon() { return 'fas fa-clipboard-list'; }
+              href() { return '/ledger'; }
+              content() {
+                var data = this.attrs.notification.content() || {};
+                return '公共台账「' + (data.title || '') + '」' + (data.status_label || '状态更新');
+              }
+              excerpt() {
+                var data = this.attrs.notification.content() || {};
+                return data.progress || '';
+              }
+            }
+            flarumApp.notificationComponents.ledgerStatus = LedgerStatusNotification;
+            var gridMod = reg.get('core', 'forum/components/NotificationGrid');
+            var NotificationGrid = gridMod && (gridMod.default || gridMod);
+            var extMod = reg.get('core', 'common/extend');
+            var extendFn = extMod && extMod.extend;
+            if (NotificationGrid && extendFn) {
+              extendFn(NotificationGrid.prototype, 'notificationTypes', function (items) {
+                items.add('ledgerStatus', {
+                  name: 'ledgerStatus',
+                  icon: 'fas fa-clipboard-list',
+                  label: flarumApp.translator.trans('leungking-announcement-read.forum.settings.notify_ledger_status_label')
+                });
+              });
+            }
+          }
+        } catch (e) { /* never break boot */ }
       });
     }
   } catch (e) { /* never break boot */ }

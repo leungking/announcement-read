@@ -1,2 +1,5 @@
 leungking-announcement-read:
   title: Announcement Reads
+  forum:
+    settings:
+      notify_ledger_status_label: Notify me when a public-ledger entry I follow changes status or progress (in-site)

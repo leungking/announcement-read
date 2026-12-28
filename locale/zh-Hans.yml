@@ -1,2 +1,5 @@
 leungking-announcement-read:
   title: 公告已读
+  forum:
+    settings:
+      notify_ledger_status_label: 我关注的公共台账条目状态或进展变化时通知我（站内通知）

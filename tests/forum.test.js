@@ -182,6 +182,134 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
   listHtml = await listScenario('/meetings', { enabled: true, items: [] });
   check('meetings page empty', listHtml.includes('暂无会议纪要'));
 
+
+  // Ledger page (/ledger): summary, chips, overdue, follow, manager form
+  const ledgerData = { enabled: true, can_manage: true, logged_in: true, is_certified: true,
+    categories: ['电梯', '公区', '门禁', '绿化', '其他'],
+    statuses: [ { key: 'pending', label: '待回复' }, { key: 'replied', label: '已回复' },
+      { key: 'fixing', label: '整改中' }, { key: 'done', label: '已完成' }, { key: 'overdue', label: '逾期' } ],
+    overdue_days: 7, summary: { total: 2, open: 2, overdue: 1, done: 0 }, by_category: { '电梯': 1, '公区': 1 },
+    items: [
+      { id: 2, title: '电梯异常登记', category: '电梯', status: 'pending', status_label: '待回复',
+        display_status: 'overdue', display_status_label: '逾期', overdue: true,
+        responsible: '', deadline: '', progress: '', discussion_id: 35,
+        evidence: { discussion_id: 35, title: '电梯异常登记帖', url: '/d/35-x' },
+        follow_count: 3, following: false, created_at: '2026-12-20 10:00', updated_at: '2026-12-20 10:00' },
+      { id: 1, title: '公区照明', category: '公区', status: 'fixing', status_label: '整改中',
+        display_status: 'fixing', display_status_label: '整改中', overdue: false,
+        responsible: '物业服务', deadline: '2027-01-05', progress: '已派单', discussion_id: 32,
+        evidence: { discussion_id: 32, title: '公区问题帖', url: '/d/32-y' },
+        follow_count: 1, following: true, created_at: '2026-12-21 10:00', updated_at: '2026-12-27 10:00' } ] };
+  let ledgerHtml = await listScenario('/ledger', ledgerData);
+  check('ledger summary+overdue badge', ledgerHtml.includes('共 2 条') && ledgerHtml.includes('逾期 1')
+    && ledgerHtml.includes('ar-badge-ledger-overdue'));
+  check('ledger items+evidence+responsible+deadline', ledgerHtml.includes('电梯异常登记')
+    && ledgerHtml.includes('href="/d/35-x"') && ledgerHtml.includes('责任方：物业服务')
+    && ledgerHtml.includes('承诺期限：2027-01-05') && ledgerHtml.includes('最新进展：</b>已派单'));
+  check('ledger follow states+count', ledgerHtml.includes('关注 3 人')
+    && ledgerHtml.includes('data-lg-follow="2"') && ledgerHtml.includes('已关注'));
+  check('ledger manager new+edit, category/status chips', ledgerHtml.includes('新建条目')
+    && ledgerHtml.includes('data-lg-edit="2"') && ledgerHtml.includes('data-lg-cat="门禁"')
+    && ledgerHtml.includes('data-lg-status="overdue"'));
+  check('ledger no invented responsible for seed-like entry',
+    (ledgerHtml.match(/责任方：/g) || []).length === 1);
+  ledgerHtml = await listScenario('/ledger', { ...ledgerData, can_manage: false, is_certified: false,
+    logged_in: false, items: ledgerData.items.map(i => ({ ...i, following: false })) });
+  check('ledger guest: no new/edit, login hint', !ledgerHtml.includes('新建条目')
+    && !ledgerHtml.includes('data-lg-edit') && ledgerHtml.includes('登录后可关注'));
+
+  // Weekly page (/weekly): sections, share card, invite link rules
+  const weeklyData = { enabled: true, days: 7, range_start: '2026-12-22', range_end: '2026-12-28',
+    invite_url: '', ledger_enabled: true,
+    counts: { posts: 5, announcements: 1, ledger_updates: 1, repairs: 2, activities: 1, group_buys: 3 },
+    posts: [ { discussion_id: 50, title: '新帖一', url: '/d/50-a', comment_count: 2, created_at: '2026-12-27 09:00' } ],
+    announcements: [ { discussion_id: 49, title: '停水公告', url: '/d/49-b', announced_at: '2026-12-26 09:00' } ],
+    ledger_summary: { total: 2, open: 2, overdue: 1, done: 0 },
+    ledger: [ { entry_id: 2, title: '电梯异常登记', category: '电梯', display_status: 'overdue',
+      display_status_label: '逾期', progress: '', updated_at: '2026-12-27 10:00', url: '/ledger' } ],
+    repairs: [ { discussion_id: 48, title: '楼道灯维修', url: '/d/48-c', status: 'processing',
+      status_label: '处理中', updated_at: '2026-12-27 11:00' } ],
+    activities: [ { discussion_id: 47, title: '周末活动', url: '/d/47-d', activity_date: '2027-01-02',
+      activity_time: '10:00', capacity: 20, signup_count: 6 } ],
+    group_buys: [ { discussion_id: 46, title: '团购大米', url: '/d/46-e', price: '59.00', unit: '/袋',
+      min_people: 10, deadline: '2026-12-31', joined_people: 12, joined_quantity: 15 } ] };
+  let weeklyHtml = await listScenario('/weekly', weeklyData);
+  check('weekly range+copy button', weeklyHtml.includes('2026-12-22') && weeklyHtml.includes('复制微信文案'));
+  check('weekly sections', weeklyHtml.includes('公告（1）') && weeklyHtml.includes('停水公告')
+    && weeklyHtml.includes('新帖（5）') && weeklyHtml.includes('维修（2）') && weeklyHtml.includes('处理中')
+    && weeklyHtml.includes('近期活动（1）') && weeklyHtml.includes('已报名 6/20')
+    && weeklyHtml.includes('团购热门（3）') && weeklyHtml.includes('已参团 12 人'));
+  check('weekly ledger summary+overdue item', weeklyHtml.includes('进行中 2 · 逾期 1 · 已完成 0')
+    && weeklyHtml.includes('电梯·逾期'));
+  check('weekly no invite when unset', !weeklyHtml.includes('业主邀请') && !weeklyHtml.includes('wk-copy-invite'));
+  weeklyHtml = await listScenario('/weekly', { ...weeklyData, invite_url: '/invite/abc' });
+  check('weekly invite shown when set', weeklyHtml.includes('业主邀请')
+    && weeklyHtml.includes('https://example.test/invite/abc') && weeklyHtml.includes('复制邀请链接'));
+  weeklyHtml = await listScenario('/weekly', { enabled: false });
+  check('weekly disabled', weeklyHtml.includes('未开启'));
+
+
+
+  // Ledger interactions: follow click, create form save; weekly copy text
+  async function pageScenario(pathname, dataByPath) {
+    const calls = [];
+    const dom = new JSDOM(`<!doctype html><html><head></head><body>
+      <script id="flarum-json-payload" type="application/json">{"session":{"csrfToken":"tok"}}</script>
+      <div id="page"></div></body></html>`,
+      { url: 'https://example.test' + pathname, runScripts: 'outside-only', pretendToBeVisual: true });
+    dom.window.fetch = (path, opts) => {
+      calls.push({ path, method: (opts && opts.method) || 'GET',
+        body: opts && opts.body ? JSON.parse(opts.body) : null });
+      const data = typeof dataByPath === 'function' ? dataByPath(path, opts) : dataByPath;
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ data }) });
+    };
+    dom.window.confirm = () => true;
+    let initializer = null;
+    const app = { initializers: { add: (name, fn) => { initializer = fn; } }, routes: {},
+      notificationComponents: {}, translator: { trans: k => k } };
+    class Comp {}
+    dom.window.flarum = { reg: { get: (ns, name) => name === 'forum/app' ? app : Comp } };
+    dom.window.m = (tag, attrs) => { if (attrs && attrs.oncreate) attrs.oncreate({ dom: dom.window.document.getElementById('page') }); return {}; };
+    dom.window.eval(code.replace('module.exports = {};', ''));
+    initializer();
+    const route = Object.values(app.routes).find(r => r.path === pathname);
+    new route.component().view();
+    await sleep(80);
+    return { dom, calls, app, html: () => dom.window.document.getElementById('page').innerHTML };
+  }
+  let ps = await pageScenario('/ledger', ledgerData);
+  check('notification component registered', typeof ps.app.notificationComponents.ledgerStatus === 'function');
+  ps.dom.window.document.querySelector('[data-lg-follow="2"]').click();
+  await sleep(40);
+  check('follow click POST follow:true', ps.calls.some(c => c.method === 'POST'
+    && c.path === '/api/hooey/ledger/2/follow' && c.body.follow === true));
+  ps.dom.window.document.getElementById('lg-new').click();
+  await sleep(20);
+  check('create form fields', !!ps.dom.window.document.getElementById('lg-title')
+    && !!ps.dom.window.document.getElementById('lg-category')
+    && !!ps.dom.window.document.getElementById('lg-deadline')
+    && !!ps.dom.window.document.getElementById('lg-discussion'));
+  ps.dom.window.document.getElementById('lg-title').value = '门禁故障';
+  ps.dom.window.document.getElementById('lg-category').value = '门禁';
+  ps.dom.window.document.getElementById('lg-discussion').value = '/d/35-abc';
+  ps.dom.window.document.getElementById('lg-save').click();
+  await sleep(40);
+  check('create save POST parses evidence id', ps.calls.some(c => c.method === 'POST'
+    && c.path === '/api/hooey/ledger' && c.body.title === '门禁故障' && c.body.discussion_id === 35));
+
+  ps = await pageScenario('/weekly', { ...weeklyData, invite_url: '/invite/abc' });
+  let copied = '';
+  Object.defineProperty(ps.dom.window.navigator, 'clipboard',
+    { value: { writeText: t => { copied = t; return Promise.resolve(); } }, configurable: true });
+  ps.dom.window.document.getElementById('wk-copy').click();
+  await sleep(40);
+  check('weekly copy text sections+absolute urls+invite', copied.includes('【每周简报】2026-12-22 至 2026-12-28')
+    && copied.includes('停水公告 https://example.test/d/49-b')
+    && copied.includes('公共台账：进行中 2 · 逾期 1')
+    && copied.includes('[电梯·逾期] 电梯异常登记')
+    && copied.includes('完整简报：https://example.test/weekly')
+    && copied.includes('业主邀请：https://example.test/invite/abc'));
+
   console.log(failures ? failures + ' FAILURES' : 'ALL PASS');
   process.exit(failures ? 1 : 0);
 })();

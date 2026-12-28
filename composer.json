@@ -4,7 +4,7 @@
       "Hooey\\AnnouncementRead\\": "src/"
     }
   },
-  "description": "Announcement read receipts, meeting minutes archive and public accounts: managers mark a discussion as an announcement (certified residents recorded as read on open, unread list only for publisher and admins), as meeting minutes (date, attendees, resolutions, archive at /meetings) or as public accounts (income/expense items with totals and balance, public list at /accounts), limited to configured boards.",
+  "description": "Announcement read receipts, meeting minutes archive, public accounts, public ledger and weekly brief: managers mark a discussion as an announcement (certified residents recorded as read on open, unread list only for publisher and admins), as meeting minutes (archive at /meetings) or as public accounts (public list at /accounts); a public ledger at /ledger tracks public issues by category, status (overdue derived), responsible party, promised deadline and progress, with certified-resident follows and in-site notifications on change; /weekly auto-summarises recent posts, announcements, ledger progress, repairs, upcoming activities and hot group buys into a copyable share card.",
   "extra": {
     "flarum-extension": {
       "icon": {
@@ -23,5 +23,5 @@
     "flarum/tags": "^2.1"
   },
   "type": "flarum-extension",
-  "version": "1.1.2"
+  "version": "1.2.0"
 }

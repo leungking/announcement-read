@@ -1,9 +1,10 @@
 # announcement-read
 
 Flarum extension: announcement read receipts （公告已读）, meeting
-minutes archive （会议纪要） and public accounts （公共账目）. The three
-live in one extension because they are the same job: managers publish
-an official record on a discussion and residents read it.
+minutes archive （会议纪要）, public accounts （公共账目）, public ledger
+（公共台账） and weekly brief （每周简报）. They live in one extension
+because they are the same job: managers publish an official record
+and residents read and follow it.
 
 ## 公告已读
 
@@ -53,4 +54,54 @@ if the discussion later leaves the configured boards.
 
 后台 → 扩展 → 公告已读：总开关、可设置公告的用户组（逗号分隔组名）、
 认证住户组名、是否显示已读名单、发布者是否可看未读名单、
-会议纪要开关与板块 slug、公共账目开关与板块 slug。
+会议纪要开关与板块 slug、公共账目开关与板块 slug、
+公共台账开关/分类/逾期天数、每周简报开关/天数/每栏条数/业主邀请链接。
+后台页另有台账条目、关注记录、变更记录三个页签。
+
+## 公共台账
+
+- `/ledger` is a public page (guests included) tracking public
+  issues: 标题 / 分类（default 电梯、公区、门禁、绿化、其他）/ 状态
+  （待回复、已回复、整改中、已完成）/ 责任方 / 承诺期限 / 最新进展 /
+  证据帖链接 / 关注人数， with category and status filters and an
+  open / overdue / done summary.
+- 逾期 is derived, never stored: an unfinished entry is overdue
+  when its promised deadline has passed, or — with no deadline —
+  when it has not been updated for more than the configured overdue
+  days (default 7; 0 = deadline only). Overdue entries sort first.
+- Admins and the configured manager groups create and edit entries
+  on the page itself. The evidence post is optional (link or id);
+  its title and link are only shown to viewers who can see that
+  discussion.
+- Certified residents (and managers) can follow an entry. When a
+  manager changes its status or progress, followers get an in-site
+  notification linking back to `/ledger`. Every create / status /
+  progress / edit is audit-logged.
+- Admin page tabs: 台账条目 (with followers) / 关注记录 / 变更记录 /
+  设置. Settings: ledger switch, categories, overdue days.
+- `seeds/ledger-seed.sql` optionally seeds two entries from
+  existing evidence posts (ids and categories at the top of the
+  file; title and creator come from the post, responsible party /
+  deadline / progress stay empty). Idempotent; run once after the
+  migrations.
+
+## 每周简报
+
+- `/weekly` is a public share card auto-summarising the last N days
+  (default 7, including today): announcements marked in the window,
+  public-ledger summary plus entries changed in the window, new
+  posts, repairs touched in the window, upcoming activities with
+  signup counts, and hot group buys (still open, most joined
+  first). Repair / activity / group-buy sections appear only when
+  those extensions' tables exist.
+- Only discussions visible to the viewer are aggregated, so hidden
+  boards never leak into the brief for guests. Section headings
+  show true totals; each section lists at most the configured
+  number of items (default 10).
+- 复制微信文案 copies a plain-text brief with absolute links, ready
+  to paste into a chat group. An owner-invite link set in the admin
+  settings is appended to the card and the copied text; empty
+  (default) shows nothing.
+- Settings: weekly switch, days, per-section limit, invite link.
+  Ledger and weekly have their own switches and keep working when
+  the announcement switch is off.
