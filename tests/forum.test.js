@@ -221,7 +221,7 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
   // Weekly page (/weekly): sections, share card, invite link rules
   const weeklyData = { enabled: true, days: 7, range_start: '2026-12-22', range_end: '2026-12-28',
     invite_url: '', wechat_origin: 'https://api.example.test', ledger_enabled: true,
-    counts: { posts: 5, announcements: 1, ledger_updates: 1, repairs: 2, activities: 1, group_buys: 3 },
+    counts: { posts: 5, announcements: 1, ledger_updates: 1, repairs: 2, group_buys: 3 },
     posts: [ { discussion_id: 50, title: '新帖一', url: '/d/50-a', comment_count: 2, created_at: '2026-12-27 09:00' } ],
     announcements: [ { discussion_id: 49, title: '停水公告', url: '/d/49-b', announced_at: '2026-12-26 09:00' } ],
     ledger_summary: { total: 2, open: 2, overdue: 1, done: 0 },
@@ -229,18 +229,16 @@ const base = { enabled: true, discussion_id: 48, is_announcement: true, can_mana
       display_status_label: '逾期', progress: '', updated_at: '2026-12-27 10:00', url: '/ledger' } ],
     repairs: [ { discussion_id: 48, title: '楼道灯维修', url: '/d/48-c', status: 'processing',
       status_label: '处理中', updated_at: '2026-12-27 11:00' } ],
-    activities: [ { discussion_id: 47, title: '周末活动', url: '/d/47-d', activity_date: '2027-01-02',
-      activity_time: '10:00', capacity: 20, signup_count: 6 } ],
     group_buys: [ { discussion_id: 46, title: '团购大米', url: '/d/46-e', price: '59.00', unit: '/袋',
       min_people: 10, deadline: '2026-12-31', joined_people: 12, joined_quantity: 15 } ] };
   let weeklyHtml = await listScenario('/weekly', weeklyData);
   check('weekly range+copy button', weeklyHtml.includes('2026-12-22') && weeklyHtml.includes('复制微信文案'));
   check('weekly sections', weeklyHtml.includes('公告（1）') && weeklyHtml.includes('停水公告')
     && weeklyHtml.includes('新帖（5）') && weeklyHtml.includes('维修（2）') && weeklyHtml.includes('处理中')
-    && weeklyHtml.includes('近期活动（1）') && weeklyHtml.includes('已报名 6/20')
     && weeklyHtml.includes('团购热门（3）') && weeklyHtml.includes('已参团 12 人'));
   check('weekly ledger summary+overdue item', weeklyHtml.includes('进行中 2 · 逾期 1 · 已完成 0')
     && weeklyHtml.includes('电梯·逾期'));
+  check('weekly no activity section', !weeklyHtml.includes('近期活动'));
   check('weekly no invite when unset', !weeklyHtml.includes('业主邀请') && !weeklyHtml.includes('wk-copy-invite'));
   weeklyHtml = await listScenario('/weekly', { ...weeklyData, invite_url: '/invite/abc' });
   check('weekly invite shown when set', weeklyHtml.includes('业主邀请')

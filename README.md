@@ -91,10 +91,9 @@ if the discussion later leaves the configured boards.
   natural week (last Monday to Sunday, Asia/Shanghai):
   announcements marked in the window,
   public-ledger summary plus entries changed in the window, new
-  posts, repairs touched in the window, upcoming activities with
-  signup counts, and hot group buys (still open, most joined
-  first). Repair / activity / group-buy sections appear only when
-  those extensions' tables exist.
+  posts, repairs touched in the window, and hot group buys
+  (still open, most joined first). Repair / group-buy sections
+  appear only when those extensions' tables exist.
 - Only discussions visible to the viewer are aggregated, so hidden
   boards never leak into the brief for guests. Section headings
   show true totals; each section lists at most the configured
@@ -102,8 +101,8 @@ if the discussion later leaves the configured boards.
 - 复制微信文案 copies a plain-text brief with absolute links, ready
   to paste into a chat group. An owner-invite link set in the admin
   settings is appended to the card and the copied text only for
-  logged-in certified residents and admins — guests and uncertified
-  members never receive it; empty (default) shows nothing.
+  admins — guests and all non-admin members never receive it;
+  empty (default) shows nothing.
 - Settings: weekly switch, per-section limit, invite link.
   Ledger and weekly have their own switches and keep working when
   the announcement switch is off.

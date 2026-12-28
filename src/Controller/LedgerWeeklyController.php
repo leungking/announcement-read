@@ -35,7 +35,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The evidence discussion title/link is only returned when that
  * discussion is visible to the viewer. The weekly brief only ever
  * aggregates discussions visible to the viewer, and reads the
- * repair / activity / group-buy tables only when they exist, so
+ * repair / group-buy tables only when they exist, so
  * this extension works without those extensions installed.
  */
 class LedgerWeeklyController implements RequestHandlerInterface
@@ -650,36 +650,6 @@ class LedgerWeeklyController implements RequestHandlerInterface
             }
         }
 
-        // Upcoming activities (today onwards), with signup counts.
-        $activities = [];
-        $activityCount = 0;
-        if (DB::schema()->hasTable('hooey_activities')) {
-            $rows = DB::table('hooey_activities')
-                ->where('activity_date', '>=', $today)
-                ->orderBy('activity_date')->orderBy('id')->limit(200)->get();
-            [$visible, $activityCount] = $this->visibleRows($actor, $rows, $limit);
-            $signupCounts = [];
-            if ($visible !== [] && DB::schema()->hasTable('hooey_activity_signups')) {
-                $ids = array_map(fn ($pair) => (int) $pair[1]->id, $visible);
-                foreach (DB::table('hooey_activity_signups')
-                    ->selectRaw('discussion_id, COUNT(*) AS c')
-                    ->whereIn('discussion_id', $ids)->groupBy('discussion_id')->get() as $row) {
-                    $signupCounts[(int) $row->discussion_id] = (int) $row->c;
-                }
-            }
-            foreach ($visible as [$row, $d]) {
-                $activities[] = [
-                    'discussion_id' => (int) $d->id,
-                    'title' => (string) $d->title,
-                    'url' => $this->discussionUrl($d),
-                    'activity_date' => (string) $row->activity_date,
-                    'activity_time' => isset($row->activity_time) ? (string) ($row->activity_time ?? '') : '',
-                    'capacity' => (int) ($row->capacity ?? 0),
-                    'signup_count' => $signupCounts[(int) $d->id] ?? 0,
-                ];
-            }
-        }
-
         // Hot group buys: still open, most joined first.
         $groupBuys = [];
         $groupBuyCount = 0;
@@ -748,7 +718,6 @@ class LedgerWeeklyController implements RequestHandlerInterface
                 'announcements' => $announcementCount,
                 'ledger_updates' => count($ledgerItems),
                 'repairs' => $repairCount,
-                'activities' => $activityCount,
                 'group_buys' => $groupBuyCount,
             ],
             'posts' => $posts,
@@ -756,7 +725,6 @@ class LedgerWeeklyController implements RequestHandlerInterface
             'ledger_summary' => $ledgerSummary,
             'ledger' => $ledgerItems,
             'repairs' => $repairs,
-            'activities' => $activities,
             'group_buys' => $groupBuys,
         ]]);
     }

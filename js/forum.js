@@ -679,10 +679,6 @@
     section('维修（' + d.counts.repairs + '）', d.repairs, function (it) {
       return '[' + it.status_label + '] ' + it.title + ' ' + wxUrl(d, it.url);
     });
-    section('近期活动（' + d.counts.activities + '）', d.activities, function (it) {
-      return it.activity_date + (it.activity_time ? ' ' + it.activity_time : '') + ' ' + it.title
-        + '（已报名 ' + it.signup_count + (it.capacity ? '/' + it.capacity : '') + '） ' + wxUrl(d, it.url);
-    });
     section('团购热门（' + d.counts.group_buys + '）', d.group_buys, function (it) {
       return it.title + (it.price ? ' ¥' + it.price + (it.unit || '') : '')
         + '（已参团 ' + it.joined_people + ' 人） ' + wxUrl(d, it.url);
@@ -745,16 +741,12 @@
       html += weeklySectionHtml('维修（' + d.counts.repairs + '）', d.repairs, function (it) {
         return titleLink(it, it.status_label);
       });
-      html += weeklySectionHtml('近期活动（' + d.counts.activities + '）', d.activities, function (it) {
-        return titleLink(it, it.activity_date + (it.activity_time ? ' ' + it.activity_time : '')
-          + ' · 已报名 ' + it.signup_count + (it.capacity ? '/' + it.capacity : ''));
-      });
       html += weeklySectionHtml('团购热门（' + d.counts.group_buys + '）', d.group_buys, function (it) {
         return titleLink(it, (it.price ? '¥' + it.price + (it.unit || '') + ' · ' : '')
           + '已参团 ' + it.joined_people + ' 人' + (it.deadline ? ' · 截止 ' + it.deadline : ''));
       });
       if (!d.counts.posts && !d.counts.announcements && !d.counts.repairs
-        && !d.counts.activities && !d.counts.group_buys && !d.ledger_summary) {
+        && !d.counts.group_buys && !d.ledger_summary) {
         html += '<div class="ar-empty">暂无内容</div>';
       }
       if (d.invite_url) {
